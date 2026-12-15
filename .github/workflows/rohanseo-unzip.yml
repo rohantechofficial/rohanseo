@@ -1,0 +1,22 @@
+name: RohanSEO unzip
+on:
+  push:
+    paths: [rohanseo.zip]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          unzip -o rohanseo.zip
+          rm rohanseo.zip .github/workflows/rohanseo-unzip.yml
+          git config user.name "rohantechofficial"
+          git config user.email "rohantechofficial84@gmail.com"
+          git add -A
+          git commit -m "RohanSEO initial deploy"
+          git push origin HEAD:main
