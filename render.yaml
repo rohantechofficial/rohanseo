@@ -1,0 +1,88 @@
+# Render Blueprint — RohanSEO (FREE tier)
+# Deploy: push this repo to GitHub, then in Render go to
+#   Dashboard -> New -> Blueprint -> pick the repo.
+# Render reads this file and creates all services below.
+# No VPS, no Docker, no SSH needed.
+#
+# HONEST FREE-TIER LIMITS (Render, as of late 2025 — re-check render.com/pricing):
+# - Free web services spin down after ~15 min of inactivity. The first
+#   request after that takes ~30-60s to wake up ("cold start"). This is
+#   normal on the free tier, not a bug.
+# - Free PostgreSQL expires after 90 days. Back up / export your data
+#   before then, or upgrade that one database to paid (~$6/mo).
+# - There is NO free Redis on Render. This blueprint deliberately does
+#   NOT create one: the backend runs crawl jobs synchronously when Redis
+#   is unavailable (see backend/app/tasks/celery_app.py comment), so the
+#   free deploy works without a worker. Add a paid Redis + worker later
+#   if you need background jobs.
+# - Free web services have 512 MB RAM / shared CPU — fine for this app's
+#   light crawling (depth <= 2, <= 50 pages/job).
+
+services:
+  # ---------- Backend: FastAPI ----------
+  - type: web
+    name: rohanseo-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    pythonVersion: "3.12.0"
+    buildCommand: pip install -r requirements.txt
+    # $PORT is set by Render (usually 10000). Do NOT hardcode 8000 here.
+    # Tables are created on startup by app/main.py (Base.metadata.create_all),
+    # so no `alembic upgrade head` is needed for the first deploy.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rohanseo-db
+          property: connectionString
+      # NOTE: Render's connectionString starts with postgres:// — the app
+      # normalises it to postgresql+psycopg:// on startup (app/core/db.py).
+      - key: FRONTEND_URL
+        value: https://rohanseo.onrender.com
+      - key: FREE_DAILY_ANALYSES
+        value: "10"
+      - key: FREE_BULK_URLS
+        value: "100"
+      # Optional provider keys — leave unset and the app honestly reports
+      # provider_not_configured instead of inventing DA/DR/backlink data.
+      - key: AHREFS_API_KEY
+        sync: false
+      - key: MAJESTIC_API_KEY
+        sync: false
+      - key: MOZ_ACCESS_ID
+        sync: false
+      - key: MOZ_SECRET_KEY
+        sync: false
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: VALUESERP_API_KEY
+        sync: false
+      - key: PAGESPEED_API_KEY
+        sync: false
+
+  # ---------- Frontend: React + Vite, static site ----------
+  - type: web
+    name: rohanseo
+    runtime: static
+    rootDir: frontend
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # Render names the backend https://<service-name>.onrender.com by
+      # default, so this is the real URL if you keep the name above.
+      # After the first deploy, verify it in the Render dashboard and
+      # correct this value + redeploy the static site if it differs.
+      - key: VITE_API_URL
+        value: https://rohanseo-api.onrender.com
+
+databases:
+  - name: rohanseo-db
+    plan: free
+    databaseName: rohan_seo
+    user: rohan
+    # postgresVersion defaults to Render's current default (16).

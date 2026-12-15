@@ -1,0 +1,37 @@
+# Fly.io — RohanSEO backend
+# Deploy FROM the backend/ directory (this file lives next to Dockerfile):
+#   cd backend && fly launch --no-deploy   (first time, pick a unique app name)
+#   fly deploy
+#
+# IMPORTANT: `app` below is a placeholder. Fly.io app names are globally
+# unique — you MUST change it to something unused (e.g. rohan-seo-tools-xyz)
+# or let `fly launch` generate one. If the name is taken, deploy fails.
+app = 'rohan-seo-tools'
+primary_region = 'sin'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  PORT = '8000'
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    grace_period = '10s'
+    interval = '30s'
+    method = 'GET'
+    path = '/health'
+    protocol = 'http'
+    timeout = '5s'
+
+[[vm]]
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 512
